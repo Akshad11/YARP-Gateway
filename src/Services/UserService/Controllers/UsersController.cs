@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,7 @@ public sealed class UsersController(
     ILogger<UsersController> logger) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType<List<UserResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<List<UserResponse>>> GetAll(CancellationToken ct)
     {
@@ -31,9 +33,18 @@ public sealed class UsersController(
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserResponse>> GetById(Guid id, CancellationToken ct)
     {
+        if (!User.IsInRole("Admin"))
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId) || id != callerId)
+            {
+                return Forbid();
+            }
+        }
+
         Response.Headers["X-Source"] = "Database";
         var u = await repository.GetByIdAsync(id, ct);
         if (u is null)

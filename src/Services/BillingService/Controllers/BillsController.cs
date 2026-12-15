@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BillingService.Domain;
 using BillingService.DTOs;
 using BillingService.Repositories;
@@ -18,7 +19,20 @@ public sealed class BillsController(
     public async Task<ActionResult<List<BillResponse>>> GetAll(CancellationToken ct)
     {
         Response.Headers["X-Source"] = "Database";
-        var entities = await repository.GetAllAsync(ct);
+        List<Bill> entities;
+        if (User.IsInRole("Admin"))
+        {
+            entities = await repository.GetAllAsync(ct);
+        }
+        else
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
+            {
+                return Forbid();
+            }
+            entities = await repository.GetByUserIdAsync(callerId, ct);
+        }
+
         var bills = entities
             .Select(b => new BillResponse(b.Id, b.OrderId, b.InvoiceNumber, b.CustomerName, b.Amount, b.Status, b.CreatedAt))
             .ToList();
@@ -28,6 +42,7 @@ public sealed class BillsController(
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<BillResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<BillResponse>> GetById(Guid id, CancellationToken ct)
     {
@@ -38,10 +53,19 @@ public sealed class BillsController(
             return NotFound();
         }
 
+        if (!User.IsInRole("Admin"))
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId) || b.UserId != callerId)
+            {
+                return Forbid();
+            }
+        }
+
         return Ok(new BillResponse(b.Id, b.OrderId, b.InvoiceNumber, b.CustomerName, b.Amount, b.Status, b.CreatedAt));
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType<BillResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<BillResponse>> Create([FromBody] CreateBillRequest request, CancellationToken ct)
@@ -55,6 +79,7 @@ public sealed class BillsController(
         var entity = new Bill
         {
             Id = Guid.NewGuid(),
+            UserId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId) ? callerId : Guid.Empty,
             OrderId = request.OrderId,
             InvoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(1000, 9999)}",
             CustomerName = request.CustomerName.Trim(),

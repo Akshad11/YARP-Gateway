@@ -12,6 +12,13 @@ public sealed class BillRepository(BillingDbContext db) : IBillRepository
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync(ct);
 
+    public Task<List<Bill>> GetByUserIdAsync(Guid userId, CancellationToken ct = default) =>
+        db.Bills
+            .AsNoTracking()
+            .Where(b => b.UserId == userId)
+            .OrderByDescending(b => b.CreatedAt)
+            .ToListAsync(ct);
+
     public Task<Bill?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.Bills
             .AsNoTracking()

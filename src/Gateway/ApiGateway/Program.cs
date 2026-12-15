@@ -63,10 +63,10 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
     {
-        var apiKey = context.Request.Headers[ApiKeyAndUsageMiddleware.ApiKeyHeader].FirstOrDefault();
+        var validatedKeyId = context.Items.TryGetValue("ValidatedApiKeyId", out var kId) ? kId as string : null;
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var partitionKey = !string.IsNullOrWhiteSpace(apiKey)
-            ? $"key:{apiKey}"
+        var partitionKey = !string.IsNullOrWhiteSpace(validatedKeyId)
+            ? $"key:{validatedKeyId}"
             : (!string.IsNullOrWhiteSpace(userId) ? $"user:{userId}" : $"ip:{context.Connection.RemoteIpAddress}");
 
         var limit = context.Items.TryGetValue("RateLimitPerMinute", out var customLimit) && customLimit is int l ? l : 120;

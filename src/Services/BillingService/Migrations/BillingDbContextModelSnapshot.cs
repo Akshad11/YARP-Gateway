@@ -28,6 +28,7 @@ namespace BillingService.Migrations
                     b.Property<string>("InvoiceNumber").IsRequired().HasMaxLength(50).HasColumnType("character varying(50)");
                     b.Property<Guid>("OrderId").HasColumnType("uuid");
                     b.Property<string>("Status").IsRequired().HasMaxLength(50).HasColumnType("character varying(50)");
+                    b.Property<Guid>("UserId").HasColumnType("uuid");
                     b.HasKey("Id");
                     b.HasIndex("InvoiceNumber").IsUnique();
                     b.ToTable("bills", (string)null);

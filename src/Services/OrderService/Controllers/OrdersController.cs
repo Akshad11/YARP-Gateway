@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Contracts.Events;
 using MassTransit;
 using Microsoft.AspNetCore.Authorization;
@@ -22,7 +23,20 @@ public sealed class OrdersController(
     public async Task<ActionResult<List<OrderResponse>>> GetAll(CancellationToken ct)
     {
         Response.Headers["X-Source"] = "Database";
-        var entities = await repository.GetAllAsync(ct);
+        List<Order> entities;
+        if (User.IsInRole("Admin"))
+        {
+            entities = await repository.GetAllAsync(ct);
+        }
+        else
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
+            {
+                return Forbid();
+            }
+            entities = await repository.GetByUserIdAsync(callerId, ct);
+        }
+
         var orders = entities
             .Select(o => new OrderResponse(o.Id, o.UserId, o.CustomerName, o.ProductName, o.Quantity, o.TotalAmount, o.Status, o.CreatedAt))
             .ToList();
@@ -32,6 +46,7 @@ public sealed class OrdersController(
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<OrderResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderResponse>> GetById(Guid id, CancellationToken ct)
     {
@@ -42,6 +57,14 @@ public sealed class OrdersController(
             return NotFound();
         }
 
+        if (!User.IsInRole("Admin"))
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId) || o.UserId != callerId)
+            {
+                return Forbid();
+            }
+        }
+
         return Ok(new OrderResponse(o.Id, o.UserId, o.CustomerName, o.ProductName, o.Quantity, o.TotalAmount, o.Status, o.CreatedAt));
     }
 
@@ -50,7 +73,22 @@ public sealed class OrdersController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<OrderResponse>> Create([FromBody] CreateOrderRequest request, CancellationToken ct)
     {
-        var errors = ValidateRequest(request);
+        var effectiveUserId = request.UserId;
+        var effectiveCustomerName = request.CustomerName;
+
+        // Enforce caller identity for non-Admin users to prevent impersonation
+        if (!User.IsInRole("Admin"))
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
+            {
+                return Forbid();
+            }
+            effectiveUserId = callerId;
+            effectiveCustomerName = User.FindFirstValue(ClaimTypes.Name) ?? request.CustomerName;
+        }
+
+        var normalizedRequest = request with { UserId = effectiveUserId, CustomerName = effectiveCustomerName };
+        var errors = ValidateRequest(normalizedRequest);
         if (errors.Count > 0)
         {
             return ValidationProblem(new ValidationProblemDetails(errors));
@@ -59,8 +97,8 @@ public sealed class OrdersController(
         var entity = new Order
         {
             Id = Guid.NewGuid(),
-            UserId = request.UserId,
-            CustomerName = request.CustomerName.Trim(),
+            UserId = effectiveUserId,
+            CustomerName = effectiveCustomerName.Trim(),
             ProductName = request.ProductName.Trim(),
             Quantity = request.Quantity,
             TotalAmount = request.TotalAmount,

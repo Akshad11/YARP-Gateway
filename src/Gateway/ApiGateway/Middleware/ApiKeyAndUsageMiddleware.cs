@@ -54,6 +54,7 @@ public sealed class ApiKeyAndUsageMiddleware(
 
             var key = validation.Key;
             apiKeyName = key.Name;
+            context.Items["ValidatedApiKeyId"] = key.Id.ToString();
             context.Items["RateLimitPerMinute"] = key.RateLimitPerMinute;
 
             // Scope check

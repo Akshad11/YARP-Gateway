@@ -12,6 +12,13 @@ public sealed class OrderRepository(OrderDbContext db) : IOrderRepository
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync(ct);
 
+    public Task<List<Order>> GetByUserIdAsync(Guid userId, CancellationToken ct = default) =>
+        db.Orders
+            .AsNoTracking()
+            .Where(o => o.UserId == userId)
+            .OrderByDescending(o => o.CreatedAt)
+            .ToListAsync(ct);
+
     public Task<Order?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.Orders
             .AsNoTracking()

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using UserService.Domain;
 using UserService.DTOs;
 using UserService.Repositories;
@@ -11,6 +12,7 @@ using UserService.Services;
 namespace UserService.Controllers;
 
 [ApiController]
+[EnableRateLimiting("auth-strict")]
 [Route("api/auth")]
 public sealed class AuthController(
     IUserRepository repository,

@@ -20,6 +20,7 @@ public sealed class OrderCreatedConsumer(
         var bill = new Bill
         {
             Id = Guid.NewGuid(),
+            UserId = message.UserId,
             OrderId = message.OrderId,
             InvoiceNumber = invoiceNumber,
             CustomerName = message.CustomerName,
