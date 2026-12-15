@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Microservices Phase 1 — Developer Test Bench</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="styles.css" rel="stylesheet" />
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg border-bottom border-secondary-subtle bg-dark bg-opacity-50 py-3">
+    <div class="container-fluid px-4">
+      <div class="d-flex align-items-center gap-3">
+        <span class="navbar-brand fw-semibold mb-0">Microservices Test Bench</span>
+        <span class="badge text-bg-primary navbar-brand-badge">Phase 2 &bull; YARP + JWT (:5100)</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span id="health-pills" class="d-flex gap-2 align-items-center"></span>
+        <button id="btn-check-health" class="btn btn-outline-info btn-sm">Check All Health</button>
+        <a href="http://localhost:15672" target="_blank" class="btn btn-outline-secondary btn-sm">RabbitMQ UI (:15672)</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="border-bottom border-secondary-subtle bg-black bg-opacity-25 py-2 px-4">
+    <form id="jwt-login-form" class="d-flex flex-wrap align-items-center gap-2">
+      <span class="small text-secondary fw-semibold">JWT Auth:</span>
+      <input type="email" id="jwt-email" class="form-control form-control-sm w-auto" value="aria.patel@acme.io" placeholder="Email" required />
+      <input type="password" id="jwt-password" class="form-control form-control-sm w-auto" value="Password123!" placeholder="Password" required />
+      <button type="submit" class="btn btn-primary btn-sm">Login</button>
+      <button type="button" id="btn-demo-admin" class="btn btn-outline-warning btn-sm">Demo Admin</button>
+      <button type="button" id="btn-demo-customer" class="btn btn-outline-info btn-sm">Demo Customer</button>
+      <button type="button" id="btn-jwt-logout" class="btn btn-outline-danger btn-sm d-none">Logout</button>
+      <span class="vr mx-1"></span>
+      <input type="text" id="api-key-input" class="form-control form-control-sm mono w-auto" placeholder="Optional X-Api-Key" />
+      <button type="button" id="btn-save-apikey" class="btn btn-outline-secondary btn-sm">Set Key</button>
+      <span id="jwt-status" class="badge text-bg-secondary ms-auto">Not Authenticated</span>
+    </form>
+  </div>
+
+  <main class="container-fluid px-4 py-4">
+    <ul class="nav nav-pills mb-4" id="serviceTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tab-products" data-bs-toggle="pill" data-bs-target="#pane-products" type="button" role="tab">
+          Products <span class="badge text-bg-dark ms-1">:5001</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-users" data-bs-toggle="pill" data-bs-target="#pane-users" type="button" role="tab">
+          Users <span class="badge text-bg-dark ms-1">:5002</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-orders" data-bs-toggle="pill" data-bs-target="#pane-orders" type="button" role="tab">
+          Orders <span class="badge text-bg-dark ms-1">:5003</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-bills" data-bs-toggle="pill" data-bs-target="#pane-bills" type="button" role="tab">
+          Bills <span class="badge text-bg-dark ms-1">:5004</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-gateway" data-bs-toggle="pill" data-bs-target="#pane-gateway" type="button" role="tab">
+          Gateway Usage &amp; Keys <span class="badge text-bg-dark ms-1">:5100</span>
+        </button>
+      </li>
+    </ul>
+
+    <div class="tab-content" id="serviceTabContent">
+      <!-- PRODUCTS -->
+      <div class="tab-pane fade show active" id="pane-products" role="tabpanel">
+        <div class="service-card p-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h5 class="mb-1">ProductService <span class="text-secondary fs-6 mono">http://localhost:5001/api/products</span></h5>
+              <small class="text-secondary">Redis Distributed Cache (60s TTL) &bull; Invalidated on POST</small>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary btn-sm btn-fetch" data-service="products">Fetch Products</button>
+              <button class="btn btn-outline-secondary btn-sm btn-toggle-json" data-service="products">Toggle Raw JSON</button>
+            </div>
+          </div>
+
+          <div class="diagnostics-bar d-flex flex-wrap gap-4 align-items-center mb-3" id="diag-products">
+            <div>Status: <span class="badge text-bg-secondary diag-status">—</span></div>
+            <div>Time: <span class="mono diag-time">—</span></div>
+            <div>X-Source: <span class="badge text-bg-secondary diag-source">—</span></div>
+            <div>X-Correlation-ID: <span class="mono text-info diag-corr">—</span></div>
+          </div>
+
+          <form class="row g-2 align-items-end mb-4 p-3 rounded border border-secondary-subtle bg-black bg-opacity-25 quick-add-form" data-service="products">
+            <div class="col-md-3">
+              <label class="form-label form-label-sm text-secondary mb-1">Name</label>
+              <input type="text" class="form-control form-control-sm" name="name" placeholder="MacBook Pro M4" required />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label form-label-sm text-secondary mb-1">Category</label>
+              <input type="text" class="form-control form-control-sm" name="category" placeholder="Laptops" required />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-sm text-secondary mb-1">Price ($)</label>
+              <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" name="price" placeholder="1999.99" required />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-sm text-secondary mb-1">Stock</label>
+              <input type="number" min="0" class="form-control form-control-sm" name="stockQuantity" placeholder="10" required />
+            </div>
+            <div class="col-md-2 d-grid">
+              <button type="submit" class="btn btn-success btn-sm">+ Create Product</button>
+            </div>
+          </form>
+
+          <div class="alert alert-danger d-none py-2 px-3 small" id="error-products"></div>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover table-dark-custom align-middle mb-0" id="table-products">
+              <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Created</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="collapse mt-3" id="json-collapse-products">
+            <pre class="raw-json-pre" id="json-products">[]</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS -->
+      <div class="tab-pane fade" id="pane-users" role="tabpanel">
+        <div class="service-card p-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h5 class="mb-1">UserService <span class="text-secondary fs-6 mono">http://localhost:5002/api/users</span></h5>
+              <small class="text-secondary">PostgreSQL (`user_db`) &bull; EF Core AsNoTracking</small>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary btn-sm btn-fetch" data-service="users">Fetch Users</button>
+              <button class="btn btn-outline-secondary btn-sm btn-toggle-json" data-service="users">Toggle Raw JSON</button>
+            </div>
+          </div>
+
+          <div class="diagnostics-bar d-flex flex-wrap gap-4 align-items-center mb-3" id="diag-users">
+            <div>Status: <span class="badge text-bg-secondary diag-status">—</span></div>
+            <div>Time: <span class="mono diag-time">—</span></div>
+            <div>X-Source: <span class="badge text-bg-secondary diag-source">—</span></div>
+            <div>X-Correlation-ID: <span class="mono text-info diag-corr">—</span></div>
+          </div>
+
+          <form class="row g-2 align-items-end mb-4 p-3 rounded border border-secondary-subtle bg-black bg-opacity-25 quick-add-form" data-service="users">
+            <div class="col-md-4">
+              <label class="form-label form-label-sm text-secondary mb-1">Full Name</label>
+              <input type="text" class="form-control form-control-sm" name="fullName" placeholder="Jordan Taylor" required />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label form-label-sm text-secondary mb-1">Email</label>
+              <input type="email" class="form-control form-control-sm" name="email" placeholder="jordan.taylor@acme.io" required />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-sm text-secondary mb-1">Role</label>
+              <input type="text" class="form-control form-control-sm" name="role" value="Customer" required />
+            </div>
+            <div class="col-md-2 d-grid">
+              <button type="submit" class="btn btn-success btn-sm">+ Create User</button>
+            </div>
+          </form>
+
+          <div class="alert alert-danger d-none py-2 px-3 small" id="error-users"></div>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover table-dark-custom align-middle mb-0" id="table-users">
+              <thead><tr><th>ID</th><th>Full Name</th><th>Email</th><th>Role</th><th>Created</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="collapse mt-3" id="json-collapse-users">
+            <pre class="raw-json-pre" id="json-users">[]</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- ORDERS -->
+      <div class="tab-pane fade" id="pane-orders" role="tabpanel">
+        <div class="service-card p-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h5 class="mb-1">OrderService <span class="text-secondary fs-6 mono">http://localhost:5003/api/orders</span></h5>
+              <small class="text-secondary">Publishes <span class="mono text-info">OrderCreatedEvent</span> to RabbitMQ on POST</small>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary btn-sm btn-fetch" data-service="orders">Fetch Orders</button>
+              <button class="btn btn-outline-secondary btn-sm btn-toggle-json" data-service="orders">Toggle Raw JSON</button>
+            </div>
+          </div>
+
+          <div class="event-callout p-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="small">
+              <strong>Event-Driven Flow:</strong> Creating an order here automatically publishes <code>OrderCreatedEvent</code> to RabbitMQ, which <strong>BillingService</strong> consumes to generate a new <strong>Pending</strong> invoice in <code>billing_db</code>.
+            </div>
+            <button type="button" class="btn btn-outline-success btn-sm" id="btn-jump-bills">Fetch Bills &amp; View Invoice &rarr;</button>
+          </div>
+
+          <div class="diagnostics-bar d-flex flex-wrap gap-4 align-items-center mb-3" id="diag-orders">
+            <div>Status: <span class="badge text-bg-secondary diag-status">—</span></div>
+            <div>Time: <span class="mono diag-time">—</span></div>
+            <div>X-Source: <span class="badge text-bg-secondary diag-source">—</span></div>
+            <div>X-Correlation-ID: <span class="mono text-info diag-corr">—</span></div>
+          </div>
+
+          <form class="row g-2 align-items-end mb-4 p-3 rounded border border-secondary-subtle bg-black bg-opacity-25 quick-add-form" data-service="orders">
+            <div class="col-md-3">
+              <label class="form-label form-label-sm text-secondary mb-1">User ID (UUID)</label>
+              <input type="text" class="form-control form-control-sm mono" name="userId" value="11111111-1111-1111-1111-111111111101" required />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-sm text-secondary mb-1">Customer Name</label>
+              <input type="text" class="form-control form-control-sm" name="customerName" placeholder="Elena Vance" required />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label form-label-sm text-secondary mb-1">Product Name</label>
+              <input type="text" class="form-control form-control-sm" name="productName" placeholder="ThinkPad X1 Carbon" required />
+            </div>
+            <div class="col-md-1">
+              <label class="form-label form-label-sm text-secondary mb-1">Qty</label>
+              <input type="number" min="1" class="form-control form-control-sm" name="quantity" value="1" required />
+            </div>
+            <div class="col-md-1">
+              <label class="form-label form-label-sm text-secondary mb-1">Total ($)</label>
+              <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" name="totalAmount" placeholder="499.00" required />
+            </div>
+            <div class="col-md-2 d-grid">
+              <button type="submit" class="btn btn-success btn-sm">+ Place Order</button>
+            </div>
+          </form>
+
+          <div class="alert alert-success d-none py-2 px-3 small" id="order-event-banner">
+            Order created &amp; <code>OrderCreatedEvent</code> published to RabbitMQ!
+            <button type="button" class="btn btn-sm btn-success ms-2" id="btn-banner-fetch-bills">Fetch Bills Now</button>
+          </div>
+          <div class="alert alert-danger d-none py-2 px-3 small" id="error-orders"></div>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover table-dark-custom align-middle mb-0" id="table-orders">
+              <thead><tr><th>ID</th><th>Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th><th>Created</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="collapse mt-3" id="json-collapse-orders">
+            <pre class="raw-json-pre" id="json-orders">[]</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- BILLS -->
+      <div class="tab-pane fade" id="pane-bills" role="tabpanel">
+        <div class="service-card p-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h5 class="mb-1">BillingService <span class="text-secondary fs-6 mono">http://localhost:5004/api/bills</span></h5>
+              <small class="text-secondary">Consumes <span class="mono text-info">OrderCreatedEvent</span> from RabbitMQ &amp; generates invoices</small>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary btn-sm btn-fetch" data-service="bills">Fetch Bills</button>
+              <button class="btn btn-outline-secondary btn-sm btn-toggle-json" data-service="bills">Toggle Raw JSON</button>
+            </div>
+          </div>
+
+          <div class="diagnostics-bar d-flex flex-wrap gap-4 align-items-center mb-3" id="diag-bills">
+            <div>Status: <span class="badge text-bg-secondary diag-status">—</span></div>
+            <div>Time: <span class="mono diag-time">—</span></div>
+            <div>X-Source: <span class="badge text-bg-secondary diag-source">—</span></div>
+            <div>X-Correlation-ID: <span class="mono text-info diag-corr">—</span></div>
+          </div>
+
+          <form class="row g-2 align-items-end mb-4 p-3 rounded border border-secondary-subtle bg-black bg-opacity-25 quick-add-form" data-service="bills">
+            <div class="col-md-4">
+              <label class="form-label form-label-sm text-secondary mb-1">Order ID (UUID)</label>
+              <input type="text" class="form-control form-control-sm mono" name="orderId" value="22222222-2222-2222-2222-222222222201" required />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label form-label-sm text-secondary mb-1">Customer Name</label>
+              <input type="text" class="form-control form-control-sm" name="customerName" placeholder="Elena Vance" required />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-sm text-secondary mb-1">Amount ($)</label>
+              <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" name="amount" placeholder="250.00" required />
+            </div>
+            <div class="col-md-1">
+              <label class="form-label form-label-sm text-secondary mb-1">Status</label>
+              <input type="text" class="form-control form-control-sm" name="status" value="Pending" />
+            </div>
+            <div class="col-md-2 d-grid">
+              <button type="submit" class="btn btn-success btn-sm">+ Create Bill</button>
+            </div>
+          </form>
+
+          <div class="alert alert-danger d-none py-2 px-3 small" id="error-bills"></div>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover table-dark-custom align-middle mb-0" id="table-bills">
+              <thead><tr><th>Invoice #</th><th>Order ID</th><th>Customer</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="collapse mt-3" id="json-collapse-bills">
+            <pre class="raw-json-pre" id="json-bills">[]</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- GATEWAY USAGE & API KEYS -->
+      <div class="tab-pane fade" id="pane-gateway" role="tabpanel">
+        <div class="service-card p-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h5 class="mb-1">Gateway Instrumentation &amp; Secret Tokens <span class="text-secondary fs-6 mono">http://localhost:5100/api/gateway</span></h5>
+              <small class="text-secondary">Requires Admin JWT or Admin <span class="mono">X-Api-Key</span> (default: <code class="text-info">tv_live_demo_secret_token_2026</code>)</small>
+            </div>
+            <button id="btn-refresh-gateway" class="btn btn-primary btn-sm">Refresh Telemetry</button>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-3">
+              <div class="diagnostics-bar">
+                <div class="text-secondary small">Total Requests</div>
+                <div class="fs-4 fw-bold mono" id="gw-total-requests">—</div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="diagnostics-bar">
+                <div class="text-secondary small">Avg Latency</div>
+                <div class="fs-4 fw-bold mono text-info" id="gw-avg-latency">—</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="diagnostics-bar">
+                <div class="text-secondary small">Status Breakdown</div>
+                <div class="mono small mt-2" id="gw-status-breakdown">—</div>
+              </div>
+            </div>
+          </div>
+
+          <h6 class="mb-2">API Keys (Secret Tokens &amp; Scopes)</h6>
+          <form id="create-apikey-form" class="row g-2 align-items-end mb-3 p-3 rounded border border-secondary-subtle bg-black bg-opacity-25">
+            <div class="col-md-3">
+              <label class="form-label form-label-sm text-secondary mb-1">Integration Name</label>
+              <input type="text" class="form-control form-control-sm" name="name" placeholder="Partner ERP Integration" required />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-sm text-secondary mb-1">Role</label>
+              <select class="form-select form-select-sm" name="role">
+                <option value="Customer">Customer</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label form-label-sm text-secondary mb-1">Scopes (comma-separated)</label>
+              <input type="text" class="form-control form-control-sm mono" name="scopes" value="products:read,orders:write,bills:read" />
+            </div>
+            <div class="col-md-1">
+              <label class="form-label form-label-sm text-secondary mb-1">RPM</label>
+              <input type="number" class="form-control form-control-sm" name="rateLimitPerMinute" value="60" min="1" />
+            </div>
+            <div class="col-md-1">
+              <label class="form-label form-label-sm text-secondary mb-1">Quota</label>
+              <input type="number" class="form-control form-control-sm" name="dailyQuota" value="1000" min="1" />
+            </div>
+            <div class="col-md-2 d-flex flex-column gap-1">
+              <div class="form-check form-switch small">
+                <input class="form-check-input" type="checkbox" name="requireHmac" id="chk-hmac" />
+                <label class="form-check-label text-secondary" for="chk-hmac">HMAC Sign</label>
+              </div>
+              <button type="submit" class="btn btn-success btn-sm">+ Generate Key</button>
+            </div>
+          </form>
+
+          <div class="alert alert-info d-none py-2 px-3 small mono" id="new-apikey-banner"></div>
+          <div class="alert alert-danger d-none py-2 px-3 small" id="error-gateway"></div>
+
+          <div class="table-responsive mb-4">
+            <table class="table table-sm table-striped table-dark-custom align-middle mb-0" id="table-apikeys">
+              <thead><tr><th>Name</th><th>Prefix</th><th>Role</th><th>Scopes</th><th>Quota (Today)</th><th>HMAC</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <h6 class="mb-2">Recent Gateway Requests</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-striped table-dark-custom align-middle mb-0" id="table-gwlogs">
+              <thead><tr><th>Time</th><th>Method</th><th>Path</th><th>Status</th><th>Latency</th><th>Caller</th><th>Correlation ID</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
